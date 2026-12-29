@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/cipher"
 	"encoding/asn1"
+	"errors"
 )
 
 type cipherWithBlock struct {
@@ -52,6 +53,15 @@ func cbcEncrypt(block cipher.Block, key, iv, plaintext []byte) ([]byte, error) {
 }
 
 func cbcDecrypt(block cipher.Block, key, iv, ciphertext []byte) ([]byte, error) {
+	// crypto/cipher panics on bad lengths; the IV and the ciphertext come
+	// from the DER input, so report them as errors instead.
+	bs := block.BlockSize()
+	if len(iv) != bs {
+		return nil, errors.New("pkcs8: invalid IV length")
+	}
+	if len(ciphertext) == 0 || len(ciphertext)%bs != 0 {
+		return nil, errors.New("pkcs8: invalid ciphertext length")
+	}
 	mode := cipher.NewCBCDecrypter(block, iv)
 	plaintext := make([]byte, len(ciphertext))
 	mode.CryptBlocks(plaintext, ciphertext)
